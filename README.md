@@ -10,5 +10,5 @@ Netlify project s-flan, main branch, publish '.', functions netlify/functions.
 - Set STRIPE_SECRET_KEY privately in Netlify, initially a test-mode key, scoped to server-side functions. Never commit or share it.
 - No delivery-fee variable required: $5 is fixed server-side.
 - Test checkout before live launch. Live keys alone do not enable charging: ENABLE_LIVE_PAYMENTS=true is additionally required. Enable only after food permits, tax treatment, fulfillment terms and production readiness are confirmed.
-- Status endpoint: /.netlify/functions/create-checkout (GET) returns only configuration status, not keys. Checkout creation validates prices server-side. Stripe Checkout holds order metadata; successful return verifies payment server-side and offers a WhatsApp message. Test messages are labeled as tests; customer presses Send. No automated WhatsApp delivery or separate orders database is included.
+- Status endpoint: /.netlify/functions/create-checkout (GET) returns only configuration status, not keys. Checkout creation validates prices server-side. Stripe Checkout holds order metadata; successful return verifies payment server-side and offers a text message or WhatsApp message. Test messages are labeled as tests. The customer presses Send in their messaging app.
 - Confirm real payment status in the Stripe dashboard, not by trusting a forwarded message.

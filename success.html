@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Order Confirmation | S Flan</title><style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(145deg,#26040a,#5c101a);color:#ffeaca;font:16px system-ui,sans-serif;padding:18px}.card{max-width:470px;width:100%;border:1px solid #c89b56;border-radius:25px;padding:28px;background:#ffffff0c}h1{font:42px Georgia,serif;color:#f3ce83;margin:0 0 14px}button{width:100%;padding:15px 18px;background:#efc573;color:#3c1012;border:0;border-radius:40px;font-weight:800;font:inherit;cursor:pointer}a{color:#ffe1a0}.muted{font-size:13px;opacity:.8;line-height:1.6}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px system-ui;line-height:1.65}[hidden]{display:none!important}
-</style></head><body><main class="card"><h1>S Flan</h1><div id="status" role="status">Checking your payment securely…</div><div id="order" hidden><h2 id="heading">Payment confirmed</h2><pre id="details"></pre><button id="whatsapp">Open WhatsApp to Send Order</button><p id="instructions" class="muted">Press Send in WhatsApp to share your order. Keep your Stripe receipt for your records.</p></div><p><a href="/">Return to S Flan</a></p></main><script>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(145deg,#26040a,#5c101a);color:#ffeaca;font:16px system-ui,sans-serif;padding:18px}.card{max-width:470px;width:100%;border:1px solid #c89b56;border-radius:25px;padding:28px;background:#ffffff0c}h1{font:42px Georgia,serif;color:#f3ce83;margin:0 0 14px}a{color:#ffe1a0}.message-actions{display:grid;gap:8px}.message-actions a,.copy-button{display:block;padding:13px 16px;border-radius:40px;text-align:center;font:inherit;font-weight:700;cursor:pointer}.message-actions a{border:1px solid #efc573;text-decoration:none}.message-actions .sms{background:#efc573;color:#3c1012}.copy-button{background:none;color:#ffe1a0;border:0;padding-left:0;text-decoration:underline}.copy-fallback{width:100%;padding:10px;border-radius:8px;font:inherit}.card :focus-visible{outline:2px solid #ffe1a0;outline-offset:4px}.muted{font-size:13px;opacity:.8;line-height:1.6}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px system-ui;line-height:1.65}[hidden]{display:none!important}
+</style></head><body><main class="card"><h1>S Flan</h1><div id="status" role="status">Checking your payment securely…</div><div id="order" hidden><h2 id="heading">Payment confirmed</h2><pre id="details"></pre><div class="message-actions"><a id="sms" class="sms">Send Order by Text Message</a><a id="whatsapp" target="_blank" rel="noopener noreferrer">Send Order on WhatsApp</a></div><p id="instructions" class="muted">Press Send in your messaging app to share your order with S Flan. Keep your Stripe receipt for your records.</p><button class="copy-button" type="button" id="copy">Copy order details</button><textarea class="copy-fallback" id="copyFallback" aria-label="Order details to copy" rows="5" readonly hidden></textarea><div id="copyStatus" class="muted" role="status"></div></div><p><a href="/">Return to S Flan</a></p></main><script>
 (async function(){
  const el=id=>document.getElementById(id);
  const status=el('status');
@@ -20,8 +20,33 @@
   const message=['Hello S Flan!','',(d.testMode?'TEST ORDER — NO REAL PAYMENT: ':'PAID ORDER: ')+d.orderNumber,'',...lines,'Delivery fee: $5.00',totalLabel+amount,'','Name: '+(c.name||''),'Phone: '+(c.phone||''),'Delivery borough: '+(c.borough||''),'Address: '+(c.address||''),'Requested date: '+(c.date||''),'Notes: '+(c.notes||'None'),'',d.testMode?'Test only — do not prepare or deliver.':'Please confirm delivery availability.'].join('\n');
   el('heading').textContent=heading;
   el('details').textContent=['Order: '+d.orderNumber,...lines,'Delivery fee: $5.00',totalLabel+amount,'Borough: '+(c.borough||'')].join('\n');
-  if(d.testMode){el('whatsapp').textContent='Preview test WhatsApp message';el('instructions').textContent='This is a test only. No money was collected. Do not fulfill this order.';}
-  el('whatsapp').addEventListener('click',()=>window.open('https://wa.me/19294221518?text='+encodeURIComponent(message),'_blank','noopener,noreferrer'));
+  const recipient='19294221518';
+  const encodedMessage=encodeURIComponent(message);
+  // Apple Messages uses &body here. Other SMS handlers use ?body.
+  const isAppleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const smsBodyPrefix=isAppleMobile?'&body=':'?body=';
+  el('sms').href='sms:+'+recipient+smsBodyPrefix+encodedMessage;
+  el('whatsapp').href='https://wa.me/'+recipient+'?text='+encodedMessage;
+  if(d.testMode){
+    el('sms').textContent='Preview test text message';
+    el('whatsapp').textContent='Preview test WhatsApp message';
+    el('instructions').textContent='This is a test only. No money was collected. Do not fulfill this order.';
+  }
+  el('copy').addEventListener('click',async()=>{
+    const fallback=el('copyFallback');
+    try{
+      await navigator.clipboard.writeText(message);
+      fallback.hidden=true;
+      el('copyStatus').textContent='Order details copied.';
+    }catch{
+      fallback.value=message;
+      fallback.hidden=false;
+      fallback.focus();
+      fallback.select();
+      el('copyStatus').textContent='Copy the selected details and paste them in your messaging app.';
+    }
+  });
   status.hidden=true;el('order').hidden=false;
  }catch(e){status.textContent=e.message||'Unable to verify payment.';}
 })();
