@@ -30,7 +30,7 @@ export default async function handler(request){
   const orderNumber='SFL-'+randomBytes(5).toString('hex').toUpperCase();
   const line_items=items.map(x=>({price_data:{currency:'usd',unit_amount:x.unit,product_data:{name:x.flavor+' Flan — '+x.size,description:x.size==='Large'?'10–14 servings':'6–8 servings'}},quantity:x.qty}));
   if(deliveryFee>0)line_items.push({price_data:{currency:'usd',unit_amount:deliveryFee,product_data:{name:'Delivery'}},quantity:1});
-  const origin=new URL(request.url).origin;
+  const origin='https://s-flan.netlify.app';
   try{
     const stripe=new Stripe(key);
     const session=await stripe.checkout.sessions.create({mode:'payment',payment_method_types:['card'],line_items,success_url:origin+'/success.html?session_id={CHECKOUT_SESSION_ID}',cancel_url:origin+'/?checkout=cancelled#menu',client_reference_id:orderNumber,
