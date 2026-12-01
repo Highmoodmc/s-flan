@@ -1,0 +1,9 @@
+{
+  "name": "s-flan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "stripe": "^19.0.0"
+  }
+}
