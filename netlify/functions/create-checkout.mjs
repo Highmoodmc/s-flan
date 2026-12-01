@@ -5,25 +5,25 @@ const boroughs=new Set(['Queens','Manhattan','Brooklyn','Bronx']);
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const take=(x,n)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=n?x.trim():null;
 export default async function handler(request){
-  if(request.method!=='POST')return reply(405,{error:'Method not allowed'});
   const key=process.env.STRIPE_SECRET_KEY;
-  if(!key)return reply(503,{error:'Online payments are not configured yet.'});
-  const configured=process.env.DELIVERY_FEE_CENTS;
-  if(!/^(0|[1-9]\d*)$/.test(configured??''))return reply(503,{error:'Delivery pricing has not been finalized. Please contact S Flan.'});
-  const deliveryFee=Number(configured);
-  if(!Number.isSafeInteger(deliveryFee)||deliveryFee>10000)return reply(503,{error:'Delivery pricing is not configured correctly.'});
+  const mode=key?.startsWith('sk_test_')||key?.startsWith('rk_test_')?'test':key?.startsWith('sk_live_')||key?.startsWith('rk_live_')?'live':null;
+  const enabled=!!mode&&(mode==='test'||process.env.ENABLE_LIVE_PAYMENTS==='true');
+  if(request.method==='GET')return reply(200,{configured:!!mode,mode,checkoutEnabled:enabled,deliveryFeeCents:500});
+  if(request.method!=='POST')return reply(405,{error:'Method not allowed'});
+  if(!enabled)return reply(503,{error:'Online checkout is not enabled yet. Please contact S Flan.'});
+  const deliveryFee=500;
   let data;try{data=await request.json()}catch{return reply(400,{error:'Invalid order'})}
-  if(!Array.isArray(data?.items)||!data.items.length||data.items.length>20)return reply(400,{error:'Select at least one valid item.'});
+  if(!Array.isArray(data?.items)||!data.items.length||data.items.length>6)return reply(400,{error:'Select at least one valid item.'});
   const c=data.customer;
   if(!c||typeof c!=='object')return reply(400,{error:'Enter delivery details.'});
   const person={name:take(c.name,90),phone:take(c.phone,30),borough:take(c.borough,20),address:take(c.address,200),date:take(c.date,10),notes:typeof c.notes==='string'?c.notes.trim().slice(0,300):''};
   if(!person.name||!person.phone||!boroughs.has(person.borough)||!person.address||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(person.date??''))return reply(400,{error:'Complete the delivery form.'});
-  const items=[];let subtotal=0;
+  const items=[];const seen=new Set();let subtotal=0;
   for(const it of data.items){
     const flavor=take(it?.flavor,30),size=take(it?.size,20),qty=it?.qty;
     const unit=catalog[flavor+':'+size];
-    if(!unit||!Number.isInteger(qty)||qty<1||qty>10)return reply(400,{error:'Invalid item or quantity.'});
-    subtotal+=unit*qty;
+    if(!unit||seen.has(flavor+":"+size)||!Number.isInteger(qty)||qty<1||qty>10)return reply(400,{error:'Invalid item or quantity.'});
+    seen.add(flavor+":"+size);subtotal+=unit*qty;
     items.push({flavor,size,qty,unit});
   }
   if(subtotal>100000)return reply(400,{error:'Order too large. Please contact S Flan.'});
@@ -34,8 +34,8 @@ export default async function handler(request){
   try{
     const stripe=new Stripe(key);
     const session=await stripe.checkout.sessions.create({mode:'payment',payment_method_types:['card'],line_items,success_url:origin+'/success.html?session_id={CHECKOUT_SESSION_ID}',cancel_url:origin+'/?checkout=cancelled#menu',client_reference_id:orderNumber,
-      metadata:{order_number:orderNumber,items:JSON.stringify(items.map(({flavor,size,qty})=>({flavor,size,qty}))),name:person.name,phone:person.phone,borough:person.borough,address:person.address,requested_date:person.date,notes:person.notes}
+      metadata:{order_number:orderNumber,delivery_fee_cents:'500',items:JSON.stringify(items.map(({flavor,size,qty})=>({flavor,size,qty}))),name:person.name,phone:person.phone,borough:person.borough,address:person.address,requested_date:person.date,notes:person.notes}
     });
-    return reply(200,{url:session.url});
+    return reply(200,{url:session.url,mode});
   }catch(error){console.error('Stripe checkout unavailable',error?.type??error?.name);return reply(503,{error:'Secure checkout is unavailable. Please contact S Flan.'})}
 }
