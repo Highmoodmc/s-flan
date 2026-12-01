@@ -8,7 +8,7 @@
  try{
   const id=new URLSearchParams(location.search).get('session_id');
   if(!id)throw Error('No payment reference found.');
-  const r=await fetch('/.netlify/functions/verify-payment?session_id='+encodeURIComponent(id),{cache:'no-store'});
+  const r=await fetch('/api/verify-payment?session_id='+encodeURIComponent(id),{cache:'no-store'});
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'Payment verification unavailable.');
   if(!d.paid){status.textContent='Payment is not confirmed yet. If you paid, check your Stripe receipt or contact S Flan.';return;}
